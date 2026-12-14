@@ -1,0 +1,39 @@
+name: ios-probe
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned iOS app with the real SDK
+        run: |
+          set -e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios14.0 -isysroot "$SDK" \
+            -framework UIKit -O2 -fno-stack-protector \
+            ios-probe/dump_coretrust.c -o TestApp
+          mkdir -p Payload/TestApp.app
+          cp TestApp Payload/TestApp.app/
+          cp ios-probe/Info.plist Payload/TestApp.app/
+          (cd Payload && zip -r ../TestApp-unsigned.ipa TestApp.app)
+          xcrun --sdk iphoneos codesign -d -vvvv TestApp 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TestApp-unsigned-ipa
+          path: TestApp-unsigned.ipa
+
+  verify-codesign:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple codesign verifier against our signatures
+        run: |
+          for f in corpus/signed/*; do
+            echo "================ $f"
+            codesign -d -vvvv --verify --strict "$f" 2>&1 || true
+            echo "---- spctl"
+            spctl -a -vv -t exec "$f" 2>&1 || true
+          done
