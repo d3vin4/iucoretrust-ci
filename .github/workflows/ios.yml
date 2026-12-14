@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-app:
+  probe:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,11 +24,6 @@ jobs:
         with:
           name: TestApp-unsigned-ipa
           path: TestApp-unsigned.ipa
-
-  verify-codesign:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
       - name: Apple codesign verifier against our signatures
         run: |
           for f in corpus/signed/*; do
